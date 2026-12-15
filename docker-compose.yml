@@ -19,15 +19,51 @@ services:
       timeout: 2s
       retries: 15
 
+  broker:
+    image: rabbitmq:3.13-management-alpine
+    container_name: kirill_ismailov_broker
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+    ports:
+      - "${AMQP_PORT:-23080}:5672"
+      - "${AMQP_UI_PORT:-24080}:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
   app:
     build: .
     container_name: kirill_ismailov_app
     environment:
       APP_PREFIX: kirill_ismailov
+      INSTANCE_NAME: kirill_ismailov_app
+      NOTIFICATION_MODE: ${NOTIFICATION_MODE:-queue}
       DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://app:changeme@db:5432/kirill_ismailov}
       SYNC_DATABASE_URL: ${SYNC_DATABASE_URL:-postgresql://app:changeme@db:5432/kirill_ismailov}
+      AMQP_URL: ${AMQP_URL:-amqp://guest:guest@broker:5672/}
+      QUEUE_NAME: ${QUEUE_NAME:-kirill_ismailov.notifications}
     ports:
       - "${APP_PORT:-18080}:8000"
     depends_on:
       db:
+        condition: service_healthy
+      broker:
+        condition: service_healthy
+
+  worker:
+    build: .
+    container_name: kirill_ismailov_worker
+    command: ["python", "-m", "app.worker"]
+    environment:
+      APP_PREFIX: kirill_ismailov
+      DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://app:changeme@db:5432/kirill_ismailov}
+      AMQP_URL: ${AMQP_URL:-amqp://guest:guest@broker:5672/}
+      QUEUE_NAME: ${QUEUE_NAME:-kirill_ismailov.notifications}
+    depends_on:
+      db:
+        condition: service_healthy
+      broker:
         condition: service_healthy

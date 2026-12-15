@@ -5,6 +5,7 @@ const BASE_URL = __ENV.BASE_URL || 'http://localhost:18080';
 const MODE = __ENV.MODE || 'mixed';
 const RATE = Number(__ENV.RATE || 10);
 const DURATION = __ENV.DURATION || '30s';
+const MAX_TICKET_ID = Number(__ENV.MAX_TICKET_ID || 3000);
 
 export const options = {
   scenarios: {
@@ -55,7 +56,7 @@ export default function (data) {
   } else if (roll < 55) {
     http.get(`${BASE_URL}/api/tickets?category_id=3&status=in_progress`, params);
   } else if (roll < 80) {
-    const id = 1 + Math.floor(Math.random() * 50000);
+    const id = 1 + Math.floor(Math.random() * MAX_TICKET_ID);
     http.get(`${BASE_URL}/api/tickets/${id}`, params);
   } else if (roll < 88) {
     http.post(

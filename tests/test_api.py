@@ -1,4 +1,7 @@
-"""Тесты операций программного интерфейса контракта."""
+"""Тесты операций программного интерфейса контракта (включая очередь уведомлений)."""
+import time
+
+
 def test_list_requires_authorization(client):
     response = client.get("/api/tickets")
     assert response.status_code == 401
@@ -40,3 +43,32 @@ def test_summary_returns_all_categories_with_sla_share(auth_client):
     assert data["prefix"] == "kirill_ismailov"
     assert len(data["categories"]) >= 5
     assert "violated_share_pct" in data["categories"][0]
+
+
+def test_ticket_creation_delivers_single_notification_via_queue(auth_client):
+    created = auth_client.post(
+        "/api/tickets",
+        json={
+            "category_id": 2,
+            "title": "Проверка уведомления через очередь",
+            "body": "Тестовое обращение для проверки фонового обработчика",
+        },
+    )
+    assert created.status_code == 201
+    payload = created.json()
+    tid = payload["id"]
+    assert payload["event_key"] == f"ticket_created:{tid}"
+
+    # Ждём доставки уведомления фоновым обработчиком (или сразу в режиме sync)
+    notif_data = None
+    for _ in range(30):
+        resp = auth_client.get(f"/api/tickets/{tid}/notifications")
+        assert resp.status_code == 200
+        notif_data = resp.json()
+        if notif_data["count"] >= 1:
+            break
+        time.sleep(0.1)
+
+    assert notif_data is not None and notif_data["count"] == 1
+    assert notif_data["notifications"][0]["event_key"] == f"ticket_created:{tid}"
+    assert notif_data["notifications"][0]["status"] == "delivered"
