@@ -12,7 +12,7 @@
 
 ## Установка и запуск
 
-    git clone https://github.com/AenaX/kirill_ismailov_support.git
+    git clone https://github.com/kirillsamsung12/kirill_ismailov_support.git
     cd kirill_ismailov_support
     cp .env.example .env
     docker compose up -d --build
